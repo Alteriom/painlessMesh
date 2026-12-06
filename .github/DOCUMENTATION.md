@@ -43,8 +43,8 @@ is built by `.github/workflows/docs.yml` from two sources:
 
 ## Examples
 
-Eighteen example directories, twenty-one sketches, all compiled for esp32 and
-esp8266 on every pull request. Each is listed in `library.json` so the
+The example directories and sketches are compiled for esp32 and esp8266 on
+every pull request. Each is listed in `library.json` so the
 PlatformIO registry shows it.
 
 | Example | Shows |
@@ -63,6 +63,7 @@ PlatformIO registry shows it.
 | [mqttBridge](../examples/mqttBridge/) | Mesh to MQTT broker |
 | [webServer](../examples/webServer/) | A web page that broadcasts into the mesh |
 | [otaSender](../examples/otaSender/), [otaReceiver](../examples/otaReceiver/) | Firmware distribution over the mesh |
+| [externalOtaBridge](../examples/externalOtaBridge/) | External HTTP upload to a bridge, staged for existing mesh OTA |
 | [logServer](../examples/logServer/), [logClient](../examples/logClient/) | Central logging |
 
 ## Where the library is published

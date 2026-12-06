@@ -28,6 +28,17 @@ if(TARGET catch_ota_disabled)
   target_compile_definitions(catch_ota_disabled PRIVATE PAINLESSMESH_DISABLE_OTA)
 endif()
 
+# The external OTA upload controller is opt-in: the test that exercises it
+# has to be built with the feature flag set on every translation unit, for
+# the same ODR reason as catch_ota_disabled above. Defining it inside the
+# test source would give that TU a painlessMesh.h that exposes
+# ExternalUpload while src/connection.cpp and src/scheduler.cpp would not
+# see it, which is the ODR shape this project bans.
+if(TARGET catch_external_ota_upload)
+  target_compile_definitions(catch_external_ota_upload PRIVATE
+    PAINLESSMESH_ENABLE_EXTERNAL_OTA_UPLOAD)
+endif()
+
 # NODE_TIMEOUT is the one macro operators are actually told to raise (see the
 # gateway entry in CHANGELOG.md). Supplied per target rather than #defined in
 # the source, for the same reason as above: the documented form is a build

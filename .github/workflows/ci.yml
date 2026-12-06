@@ -254,6 +254,9 @@ jobs:
           # to every translation unit -- the documented form.
           (cd test/ci/no-ota && pio run -e esp32 && pio run -e esp8266)
           (cd test/ci/tuned-timeouts && pio run -e esp32 && pio run -e esp8266)
+          (cd test/ci/external-ota-upload && pio run -e esp32 && pio run -e esp8266)
+          (cd test/ci/external-ota-upload && pio run -e esp32-disabled && pio run -e esp8266-disabled)
+          (cd test/ci/external-ota-upload && pio run -e esp32-no-ota && pio run -e esp8266-no-ota)
 
   code-quality:
     name: Code Quality Checks

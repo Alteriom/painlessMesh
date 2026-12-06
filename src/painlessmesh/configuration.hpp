@@ -54,6 +54,12 @@
 #define PAINLESSMESH_ENABLE_OTA
 #endif
 
+// External firmware ingestion is opt-in. Set this as a build flag for every
+// translation unit; the transport-independent controller then exposes
+// PAINLESSMESH_HAS_EXTERNAL_OTA_UPLOAD. It is excluded automatically when OTA
+// is disabled, and adds no HTTP server or filesystem dependency to the core.
+// PAINLESSMESH_ENABLE_EXTERNAL_OTA_UPLOAD
+
 // NOTE: there is deliberately no PAINLESSMESH_OTA_REQUIRE_SIGNATURE flag.
 // OTA acceptance (painlessmesh/ota.hpp, OTA_OP_CODES::DATA) authenticates
 // nothing -- it matches the sender-supplied md5/role/hardware tuple -- so a
