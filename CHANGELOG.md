@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop tests now configure with Boost 1.90 on Ubuntu 26.04, where
+  Boost.System ships as headers without a separate library.
+
 ## [2.1.1] - 2026-09-21
 
 Two crashes the rig and a user found in 2.1.0, and the rig itself wired
