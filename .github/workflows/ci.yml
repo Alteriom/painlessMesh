@@ -208,7 +208,11 @@ jobs:
             base=$(basename "$dir")
             if [ "$(basename "$ino")" = "$base.ino" ]; then
               echo "::group::Building example: $dir"
-              if ! arduino-cli compile --config-dir test/ci/ --fqbn ${{ matrix.fqbn }} "$dir"; then
+              flags=()
+              if [[ "$dir" == "examples/externalOtaBridge" ]]; then
+                flags+=(--build-property compiler.cpp.extra_flags=-DPAINLESSMESH_ENABLE_EXTERNAL_OTA_UPLOAD)
+              fi
+              if ! arduino-cli compile --config-dir test/ci/ --fqbn ${{ matrix.fqbn }} "${flags[@]}" "$dir"; then
                 echo "::error::Example failed to compile: $dir"
                 failed=1
               fi
