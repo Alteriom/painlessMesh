@@ -6,6 +6,12 @@ Scheduler	KEYWORD1
 Task	KEYWORD1
 TcpRetryConfig	KEYWORD1
 SendOptions	KEYWORD1
+ExternalUpload	KEYWORD1
+ExternalUploadRequest	KEYWORD1
+ExternalUploadStatus	KEYWORD1
+ExternalUploadStorage	KEYWORD1
+ExternalUploadState	KEYWORD1
+ExternalUploadError	KEYWORD1
 
 # Methods and Functions (KEYWORD2)
 init	KEYWORD2
@@ -62,6 +68,15 @@ flushMessageQueue	KEYWORD2
 getQueueStats	KEYWORD2
 initOTASend	KEYWORD2
 initOTAReceive	KEYWORD2
+offerOTA	KEYWORD2
+begin	KEYWORD2
+write	KEYWORD2
+finish	KEYWORD2
+offer	KEYWORD2
+poll	KEYWORD2
+cancel	KEYWORD2
+reset	KEYWORD2
+status	KEYWORD2
 overCapacity	KEYWORD2
 apChildren	KEYWORD2
 getTcpRetryConfig	KEYWORD2

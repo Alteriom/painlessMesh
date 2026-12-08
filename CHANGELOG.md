@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **External OTA upload at a bridge** (#485): an opt-in, transport-independent
+  controller (`painlessmesh::plugin::ota::ExternalUpload`) that lets an
+  external device supply firmware through the application's own transport
+  (HTTP, serial, etc.) for the bridge to offer to mesh nodes. The controller
+  enforces mandatory authorization, size and part-size bounds, incremental
+  MD5 for wire compatibility, exact-size completion, idle/total timeouts,
+  and validation before commit. No new wire types; OTA remains types 10,
+  11, and 12. Build with `-DPAINLESSMESH_ENABLE_EXTERNAL_OTA_UPLOAD`;
+  `PAINLESSMESH_HAS_EXTERNAL_OTA_UPLOAD` signals the capability. Includes
+  one HTTP bridge example (`examples/externalOtaBridge/`), desktop tests,
+  and a PlatformIO flag-proof project (`test/ci/external-ota-upload/`).
+
 ### Fixed
 
 - Desktop tests now configure with Boost 1.90 on Ubuntu 26.04, where

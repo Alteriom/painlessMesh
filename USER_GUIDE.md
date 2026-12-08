@@ -933,6 +933,66 @@ mesh.offerOTA("sensor", "esp32", md5, partCount, false, true /* broadcast */);
 
 With the last argument true the image is broadcast once instead of unicast to each node, which is what makes a large mesh affordable. See [examples/otaSender](examples/otaSender/) and [examples/otaReceiver](examples/otaReceiver/) for a complete pair.
 
+### External OTA Upload at a Bridge
+
+An external device on the bridge's own Wi-Fi network can supply firmware for the bridge to distribute to mesh nodes. The transport (HTTP, serial, etc.) is owned by the application; the library provides a transport-independent staging controller.
+
+Enable it with a build flag:
+
+```ini
+build_flags = -DPAINLESSMESH_ENABLE_EXTERNAL_OTA_UPLOAD
+```
+
+The controller is `painlessmesh::plugin::ota::ExternalUpload`, exposed only when both OTA and the flag are enabled. `PAINLESSMESH_HAS_EXTERNAL_OTA_UPLOAD` is defined for sketches that need to test for the capability.
+
+```cpp
+#include "painlessMesh.h"
+
+// Application-supplied storage: sequential write, random-access read.
+painlessmesh::plugin::ota::ExternalUpload::Config cfg;
+cfg.storage.begin = [](const auto& req) { return openStagingFile(req.size); };
+cfg.storage.write = [](size_t off, const uint8_t* data, size_t len) {
+  return writeStaging(off, data, len);
+};
+cfg.storage.read = [](size_t off, uint8_t* buf, size_t len) {
+  return readStaging(off, buf, len);
+};
+cfg.storage.commit = []() { return flushStaging(); };
+cfg.storage.abort = []() { discardStaging(); };
+
+// Mandatory authorization: credential + role/hardware/size policy.
+cfg.authorize = [](const auto& req, const TSTRING& credential) {
+  return checkBearerToken(credential) && req.size <= MAX_IMAGE;
+};
+
+cfg.maxImageSize = 2 * 1024 * 1024;
+cfg.idleTimeoutMs = 30000;
+cfg.totalTimeoutMs = 10 * 60000;
+
+painlessmesh::plugin::ota::ExternalUpload uploader(cfg);
+
+// In your transport handler (e.g. HTTP POST):
+uploader.begin(request, credential);
+uploader.write(chunk, length);
+uploader.finish();
+
+// In loop():
+uploader.poll(millis());
+if (uploader.status().state == painlessmesh::plugin::ota::ExternalUploadState::Ready) {
+  uploader.offer(mesh, offerTask, /*broadcasted=*/false);
+}
+```
+
+**Security boundaries:**
+- Authorization is mandatory and application-defined; there is no allow-all default.
+- Credentials are never logged, returned in status, or sent over the mesh.
+- MD5 detects transfer corruption; it is not a firmware signature or proof of publisher identity.
+- The HTTP adapter in [examples/externalOtaBridge](examples/externalOtaBridge/) binds to the bridge's AP interface only. Internet-facing transport security is the application's responsibility.
+- The controller, storage callbacks, and read buffer must outlive the mesh's OTA send registration and any active offer task.
+- One `ExternalUpload` owns its mesh send registration for its lifetime. Do not create multiple controllers on one mesh.
+
+See [examples/externalOtaBridge](examples/externalOtaBridge/) for a complete HTTP bridge with LittleFS staging.
+
 ### MQTT Bridge
 
 Professional monitoring integration:
