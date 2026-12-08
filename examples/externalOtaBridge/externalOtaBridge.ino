@@ -57,7 +57,9 @@ static bool storageBegin(const ExternalUploadRequest&) {
 }
 
 static size_t storageWrite(size_t offset, const uint8_t* data, size_t length) {
-  if (!stagingFile || !stagingFile.seek(offset, SeekSet)) return 0;
+  // The controller supplies consecutive chunks. Let the filesystem buffer
+  // these writes instead of seeking (and flushing stdio) before each chunk.
+  if (!stagingFile || stagingFile.position() != offset) return 0;
   return stagingFile.write(data, length);
 }
 
@@ -68,8 +70,9 @@ static size_t storageRead(size_t offset, uint8_t* data, size_t length) {
 
 static bool storageCommit() {
   if (!stagingFile) return false;
-  stagingFile.flush();
-  return true;
+  stagingFile.close();
+  stagingFile = LittleFS.open(kStagingPath, "r");
+  return stagingFile && stagingFile.size() == httpRequest.size;
 }
 
 static void storageAbort() {
@@ -150,8 +153,25 @@ static void handleUpload() {
 
   if (upload.status == UPLOAD_FILE_WRITE) {
     if (httpUploadFailed) return;
+    // handleClient() parses the whole multipart request before returning to
+    // loop(). Service mesh timers and the upload deadline between chunks.
+    mesh.update();
+    uploader.poll(millis());
+    if (uploader.status().state == ExternalUploadState::Failed) {
+      httpUploadFailed = true;
+      httpUploadError = uploader.status().error;
+      return;
+    }
+    const size_t before = uploader.status().bytesReceived;
     httpUploadError = uploader.write(upload.buf, upload.currentSize);
     httpUploadFailed = httpUploadError != ExternalUploadError::None;
+    const size_t received = uploader.status().bytesReceived;
+    if (!httpUploadFailed && (before == 0 || before / 65536 != received / 65536)) {
+      Serial.printf("[ota-upload] staged=%lu/%lu timeMs=%lu\n",
+                    static_cast<unsigned long>(received),
+                    static_cast<unsigned long>(httpRequest.size),
+                    static_cast<unsigned long>(millis()));
+    }
     return;
   }
 
