@@ -39,6 +39,7 @@ class StationScan {
   void scanDone();
   void filterAPs();
   void connectToAP();
+  void noteSameChannelTakeover(uint32_t winner);
   // Move both Wi-Fi interfaces to a bridge-announced channel immediately.
   bool followBridgeChannel(uint8_t targetChannel);
   // A bridge has spoken, from this channel: its status message carries the
@@ -133,6 +134,9 @@ class StationScan {
   std::list<WiFi_AP_Record_t> aps;
 
   void requestIP(WiFi_AP_Record_t &ap);
+  bool reconnectToElectedAP();
+  uint32_t takeoverWinner = 0;
+  bool checkTakeoverScan = false;
 
   // Manually configure network and ip
   bool manual = false;

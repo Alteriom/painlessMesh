@@ -193,6 +193,10 @@ class Mesh : public painlessmesh::Mesh<Connection> {
               this->addTask(1000, TASK_ONCE, [this, routerChannel]() {
                 stationScan.followBridgeChannel(routerChannel);
               });
+            } else if (newBridge != 0 && newBridge != this->nodeId &&
+                       gateway::isValidMeshChannel(routerChannel) &&
+                       routerChannel == _meshChannel && !this->isBridge()) {
+              stationScan.noteSameChannelTakeover(newBridge);
             }
 
             // Notify callback if this node was not the winner
