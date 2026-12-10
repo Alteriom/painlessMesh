@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An elected backup gateway keeps its mesh access point and client connections
+  when its station interface is free and the router is on the mesh channel.
+
 - Desktop tests now configure with Boost 1.90 on Ubuntu 26.04, where
   Boost.System ships as headers without a separate library.
 
