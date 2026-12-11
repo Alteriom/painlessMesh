@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-10
+
+Mesh operators can now upload firmware to a bridge over Wi-Fi for distribution
+to mesh nodes. Deployments with a backup gateway also gain better recovery
+when the primary leaves and the backup takes over on the same channel.
+
 ### Added
 
 - **External OTA upload at a bridge** (#485): an opt-in, transport-independent
@@ -30,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Desktop tests now configure with Boost 1.90 on Ubuntu 26.04, where
   Boost.System ships as headers without a separate library.
+
+- Use the current AsyncTCP close API when a busy mesh refuses an incoming
+  connection, fixing builds that treat deprecation warnings as errors.
 
 ## [2.1.1] - 2026-09-21
 

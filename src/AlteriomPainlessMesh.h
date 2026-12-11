@@ -29,10 +29,10 @@
 /**
  * @brief AlteriomPainlessMesh library version information
  */
-#define ALTERIOM_PAINLESS_MESH_VERSION "2.1.1"
+#define ALTERIOM_PAINLESS_MESH_VERSION "2.2.0"
 #define ALTERIOM_PAINLESS_MESH_VERSION_MAJOR 2
-#define ALTERIOM_PAINLESS_MESH_VERSION_MINOR 1
-#define ALTERIOM_PAINLESS_MESH_VERSION_PATCH 1
+#define ALTERIOM_PAINLESS_MESH_VERSION_MINOR 2
+#define ALTERIOM_PAINLESS_MESH_VERSION_PATCH 0
 
 /**
  * @brief Library description and usage information
