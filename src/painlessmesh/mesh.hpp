@@ -342,7 +342,7 @@ class Mesh : public ntp::MeshTime, public plugin::PackageHandler<T> {
     // when a received application message carries a msgId. Uses the
     // Variant field peeks — the common no-ack case must not pay for a
     // full package materialization on every received message.
-    auto autoAck = [this](protocol::Variant& variant, std::shared_ptr<T>,
+    auto autoAck = [this](protocol::Variant& variant, std::shared_ptr<T> ingress,
                           uint32_t) {
       auto msgId = variant.msgId();
       if (msgId == 0) return false;
@@ -354,7 +354,15 @@ class Mesh : public ntp::MeshTime, public plugin::PackageHandler<T> {
         this->queueBroadcastAck(origin, msgId);
       } else {
         auto ackPkg = ack::MessageAckPackage(this->nodeId, origin, msgId);
-        this->sendPackage(&ackPkg);
+        // The previous hop has just forwarded this unicast. Its subtree
+        // may not yet advertise the sender after a topology change.
+        protocol::Variant reply(&ackPkg);
+        if (ingress && ingress->connected() && router::send(reply, ingress))
+          return false;
+        auto route = router::findLiveRoute<T>(*this, origin, ingress);
+        if (!route || !router::send(reply, route))
+          Log(logger::ERROR, "Could not enqueue delivery ACK %u for node %u\n",
+              msgId, origin);
       }
       return false;
     };

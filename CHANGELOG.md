@@ -29,6 +29,10 @@ when the primary leaves and the backup takes over on the same channel.
 
 ### Fixed
 
+- Unicast delivery acknowledgments can return through the peer that forwarded
+  the message while routes converge. Connected station-only leaves now return
+  to the mesh channel between scan channels so they can receive replies.
+
 - An elected backup gateway keeps its mesh access point and client connections
   when its station interface is free and the router is on the mesh channel.
   A leaf that still has no gateway after the takeover can reconnect directly
