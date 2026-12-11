@@ -115,19 +115,15 @@ void ICACHE_FLASH_ATTR StationScan::stationScan() {
   uint8_t slice = 0;
   if (redetectRequested) {
     redetectRequested = false;
-    size_t stationsUnderAp = 0;
-    for (auto&& sub : mesh->subs) {
-      if (sub->connected() && !sub->station) ++stationsUnderAp;
-    }
-    if (stationsUnderAp == 0) {
+    // A station-only leaf also owes traffic on its link. An uninterrupted
+    // all-channel scan can keep it away while its parent's ACK is due.
+    if (painlessmesh::layout::liveSubs(*mesh) == 0) {
       Log(CONNECTION,
           "stationScan(): re-detecting the mesh channel, scanning all channels\n");
       allChannels = true;
     } else {
       Log(CONNECTION,
-          "stationScan(): re-detecting the mesh channel a channel at a time: "
-          "%u station(s) under this AP would drop during an all-channel scan\n",
-          (unsigned)stationsUnderAp);
+          "stationScan(): re-detecting one channel at a time with live mesh links\n");
       huntChannel = 1;
       huntCounts.clear();
       huntRssi.clear();
@@ -150,7 +146,7 @@ void ICACHE_FLASH_ATTR StationScan::stationScan() {
   // A slice dwells as long as a regular scan: 120 ms on one channel missed
   // the bridge's AP on the rig, and the hunt concluded the mesh was on no
   // other channel. The all-channel scan keeps the short dwell, since it
-  // runs only on a node with nothing under its AP.
+  // runs only on a node without live mesh links.
   int16_t started = WiFi.scanNetworks(true, hidden, false,
                                       allChannels ? 120U : 300U,
                                       scanChannel);
@@ -159,7 +155,7 @@ void ICACHE_FLASH_ATTR StationScan::stationScan() {
   // Try 600 times (60 seconds). If not completed after that, give up
   asyncTask.set(100 * TASK_MILLISECOND, 600, [this]() {
     auto num = WiFi.scanComplete();
-    if (num == WIFI_SCAN_FAILED || num > 0) {
+    if (num != WIFI_SCAN_RUNNING) {
       this->asyncTask.disable();
       this->scanComplete();
     }
