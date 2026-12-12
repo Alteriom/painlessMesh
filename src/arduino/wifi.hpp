@@ -193,6 +193,10 @@ class Mesh : public painlessmesh::Mesh<Connection> {
               this->addTask(1000, TASK_ONCE, [this, routerChannel]() {
                 stationScan.followBridgeChannel(routerChannel);
               });
+            } else if (newBridge != 0 && newBridge != this->nodeId &&
+                       gateway::isValidMeshChannel(routerChannel) &&
+                       routerChannel == _meshChannel && !this->isBridge()) {
+              stationScan.noteSameChannelTakeover(newBridge);
             }
 
             // Notify callback if this node was not the winner
@@ -488,31 +492,7 @@ class Mesh : public painlessmesh::Mesh<Connection> {
     // If router wasn't available initially, this will be retried automatically
     stationManual(routerSSID, routerPassword, 0);
 
-    // Step 4: Configure as root/bridge node
-    // Bridge role is established regardless of router connectivity
-    // This ensures mesh nodes can connect and the bridge can provide mesh services
-    this->setRoot(true);
-    this->setContainsRoot(true);
-
-    // Step 5: Setup bridge status broadcasting
-    initBridgeStatusBroadcast();
-
-    // Step 6: Setup gateway Internet handler
-    initGatewayInternetHandler();
-
-    // Step 7: Start the health checker that drives hasLocalInternet().
-    // Without it that flag stays false for the life of the node, so the
-    // local short-circuit in sendToInternet() never fires and a bridge
-    // asking its own uplink fell through to the mesh-routing path -- which
-    // fails with "No active mesh connections" whenever the bridge has no
-    // peer yet, even though the router link is up (issue #445).
-    // initAsSharedGateway() has always done this; initAsBridge() did not.
-    //
-    // No configureInternetHealthCheck() call here: a bridge has no
-    // SharedGatewayConfig, the checker's own defaults (8.8.8.8:53, 30 s,
-    // 5 s) already match that struct's, and configuring would clobber any
-    // setInternetCheckTarget() the sketch made before init.
-    enableInternetHealthCheck();
+    startBridgeServices();
 
     Log(STARTUP, "=== Bridge Mode Active ===\n");
     Log(STARTUP, "  Mesh SSID: %s\n", meshSSID.c_str());
@@ -1591,6 +1571,16 @@ class Mesh : public painlessmesh::Mesh<Connection> {
     Log(STARTUP, "apInit(): AP active - Max connections: %d\n", _meshMaxConn);
   }
 
+  void startBridgeServices() {
+    this->setRoot(true);
+    this->setContainsRoot(true);
+    initBridgeStatusBroadcast();
+    initGatewayInternetHandler();
+    // The health task drives hasLocalInternet(), including on a bridge
+    // making its own request before any peers have joined (#445).
+    enableInternetHealthCheck();
+  }
+
   /**
    * Initialize bridge status broadcasting
    * Sets up a periodic task to broadcast bridge status to the mesh
@@ -2272,7 +2262,6 @@ class Mesh : public painlessmesh::Mesh<Connection> {
     // (!isExternalScheduler), stop() deletes mScheduler and savedScheduler
     // dangles before initAsBridge() uses it. Pre-existing limitation —
     // bridge promotion requires a user-supplied scheduler.
-    uint8_t savedChannel = _meshChannel;
     TSTRING savedMeshSSID = _meshSSID;
     TSTRING savedMeshPassword = _meshPassword;
     TSTRING savedRouterSSID = routerSSID;
@@ -2285,22 +2274,30 @@ class Mesh : public painlessmesh::Mesh<Connection> {
     // evaluateElection() task is still executing
     // Use minimal delay to allow current task to complete first
     this->addTask(ASYNC_PROMOTION_DELAY_MS, TASK_ONCE,
-                  [this, savedChannel, savedMeshSSID, savedMeshPassword,
+                  [this, routerChannel, savedMeshSSID, savedMeshPassword,
                    savedRouterSSID, savedRouterPassword, savedScheduler,
                    savedBridgeRoleChangedCallback]() {
       using namespace logger;
       
-      Log(STARTUP, "Executing bridge promotion (stop/reinit cycle)\n");
-      
-      // Now reconfigure as bridge (this will switch to router's channel)
-      this->stop();
-      // Allow event loop processing during hardware settling
-      for (int i = 0; i < 100; i++) { delay(10); yield(); }
-
-      // initAsBridge always returns true: bridge mesh functionality is active
-      // regardless of router connection status (router connection is opportunistic)
-      this->initAsBridge(savedMeshSSID, savedMeshPassword, savedRouterSSID,
-                         savedRouterPassword, savedScheduler, _meshPort);
+      // The election scan found the upstream channel. If the mesh AP is
+      // already there and the station has no mesh uplink, only the station
+      // needs to join the router. Restarting both interfaces here dropped
+      // all six AP clients on the farm, including the failover requester.
+      if (gateway::isValidMeshChannel(routerChannel) &&
+          routerChannel == _meshChannel && WiFi.getMode() == WIFI_AP_STA &&
+          WiFi.status() == WL_DISCONNECTED && !stationScan.stationLinkUp &&
+          !stationScan.connectAttemptStarted && !_pendingStationReconnect) {
+        Log(CONNECTION, "Promoting on channel %u with mesh AP links intact\n",
+            routerChannel);
+        stationManual(savedRouterSSID, savedRouterPassword, 0);
+        startBridgeServices();
+        layout::syncLayout<Connection>(*this, this->nodeId);
+      } else {
+        this->stop();
+        for (int i = 0; i < 100; i++) { delay(10); yield(); }
+        this->initAsBridge(savedMeshSSID, savedMeshPassword, savedRouterSSID,
+                           savedRouterPassword, savedScheduler, _meshPort);
+      }
 
       lastRoleChangeTime = millis();
 

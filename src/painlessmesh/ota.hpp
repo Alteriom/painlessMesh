@@ -350,7 +350,10 @@ void addSendPackageCallback(Scheduler& scheduler,
                             otaDataPacketCallbackType_t callback,
                             size_t otaPartSize) {
   using namespace logger;
-#if defined(ESP32) || defined(ESP8266)
+  // Sending an externally staged image has no device-specific dependency.
+  // Include the desktop harness so its integration tests exercise the same
+  // registration and DataRequest dispatch path as ESP32/ESP8266 builds.
+#if defined(ESP32) || defined(ESP8266) || defined(PAINLESSMESH_BOOST)
   mesh.onPackage(
       (int)OTA_OP_CODES::DATA_REQUEST,
       [&mesh, callback, otaPartSize](painlessmesh::protocol::Variant& variant) {
@@ -376,7 +379,9 @@ void addSendPackageCallback(Scheduler& scheduler,
         // Phase 2: Routing is now handled in replyTo() based on broadcasted flag
         mesh.sendPackage(&reply);
         if (pkg.broadcasted) {
-          Log(DEBUG, "OTA: Broadcasting chunk %d/%d\n", pkg.partNo, pkg.noPart);
+          Log(DEBUG, "OTA: Broadcasting chunk %lu/%lu\n",
+              static_cast<unsigned long>(pkg.partNo),
+              static_cast<unsigned long>(pkg.noPart));
         }
         return true;
       });

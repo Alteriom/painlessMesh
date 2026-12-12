@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-10
+
+Mesh operators can now upload firmware to a bridge over Wi-Fi for distribution
+to mesh nodes. Deployments with a backup gateway also gain better recovery
+when the primary leaves and the backup takes over on the same channel.
+
+### Added
+
+- **External OTA upload at a bridge** (#485): an opt-in, transport-independent
+  controller (`painlessmesh::plugin::ota::ExternalUpload`) that lets an
+  external device supply firmware through the application's own transport
+  (HTTP, serial, etc.) for the bridge to offer to mesh nodes. The controller
+  enforces mandatory authorization, size and part-size bounds, incremental
+  MD5 for wire compatibility, exact-size completion, idle/total timeouts,
+  and validation before commit. No new wire types; OTA remains types 10,
+  11, and 12. Build with `-DPAINLESSMESH_ENABLE_EXTERNAL_OTA_UPLOAD`;
+  `PAINLESSMESH_HAS_EXTERNAL_OTA_UPLOAD` signals the capability. Includes
+  one HTTP bridge example (`examples/externalOtaBridge/`), desktop tests,
+  and a PlatformIO flag-proof project (`test/ci/external-ota-upload/`).
+
+### Fixed
+
+- Unicast delivery acknowledgments can return through the peer that forwarded
+  the message while routes converge. Connected station-only leaves now return
+  to the mesh channel between scan channels so they can receive replies.
+
+- An elected backup gateway keeps its mesh access point and client connections
+  when its station interface is free and the router is on the mesh channel.
+  A leaf that still has no gateway after the takeover can reconnect directly
+  to the elected bridge when its access point is visible on that channel.
+
+- Desktop tests now configure with Boost 1.90 on Ubuntu 26.04, where
+  Boost.System ships as headers without a separate library.
+
+- Use the current AsyncTCP close API when a busy mesh refuses an incoming
+  connection, fixing builds that treat deprecation warnings as errors.
+
 ## [2.1.1] - 2026-09-21
 
 Two crashes the rig and a user found in 2.1.0, and the rig itself wired

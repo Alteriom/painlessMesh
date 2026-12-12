@@ -6,7 +6,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-FIND_PACKAGE(Boost CONFIG REQUIRED COMPONENTS system)
+# Boost.System is header-only since 1.69. Link its library when provided.
+FIND_PACKAGE(Boost CONFIG REQUIRED OPTIONAL_COMPONENTS system)
 IF(Boost_FOUND)
   INCLUDE_DIRECTORIES(${Boost_INCLUDE_DIRS})
   LINK_DIRECTORIES(${Boost_LIBRARY_DIRS})
@@ -26,6 +27,17 @@ endforeach()
 # TU in the target, exactly as SECURITY.md tells operators to set it.
 if(TARGET catch_ota_disabled)
   target_compile_definitions(catch_ota_disabled PRIVATE PAINLESSMESH_DISABLE_OTA)
+endif()
+
+# The external OTA upload controller is opt-in: the test that exercises it
+# has to be built with the feature flag set on every translation unit, for
+# the same ODR reason as catch_ota_disabled above. Defining it inside the
+# test source would give that TU a painlessMesh.h that exposes
+# ExternalUpload while src/connection.cpp and src/scheduler.cpp would not
+# see it, which is the ODR shape this project bans.
+if(TARGET catch_external_ota_upload)
+  target_compile_definitions(catch_external_ota_upload PRIVATE
+    PAINLESSMESH_ENABLE_EXTERNAL_OTA_UPLOAD)
 endif()
 
 # NODE_TIMEOUT is the one macro operators are actually told to raise (see the

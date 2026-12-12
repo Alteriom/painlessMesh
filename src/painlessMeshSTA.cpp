@@ -42,6 +42,8 @@ void ICACHE_FLASH_ATTR StationScan::init(painlessmesh::wifi::Mesh *pMesh,
   // new life starts with none of that. The manual flag is set by
   // stationManual() after this call, for the link that needs it.
   manual = false;
+  takeoverWinner = 0;
+  checkTakeoverScan = false;
   consecutiveEmptyScans = 0;
   scanRequested = false;
   redetectRequested = false;
@@ -113,19 +115,15 @@ void ICACHE_FLASH_ATTR StationScan::stationScan() {
   uint8_t slice = 0;
   if (redetectRequested) {
     redetectRequested = false;
-    size_t stationsUnderAp = 0;
-    for (auto&& sub : mesh->subs) {
-      if (sub->connected() && !sub->station) ++stationsUnderAp;
-    }
-    if (stationsUnderAp == 0) {
+    // A station-only leaf also owes traffic on its link. An uninterrupted
+    // all-channel scan can keep it away while its parent's ACK is due.
+    if (painlessmesh::layout::liveSubs(*mesh) == 0) {
       Log(CONNECTION,
           "stationScan(): re-detecting the mesh channel, scanning all channels\n");
       allChannels = true;
     } else {
       Log(CONNECTION,
-          "stationScan(): re-detecting the mesh channel a channel at a time: "
-          "%u station(s) under this AP would drop during an all-channel scan\n",
-          (unsigned)stationsUnderAp);
+          "stationScan(): re-detecting one channel at a time with live mesh links\n");
       huntChannel = 1;
       huntCounts.clear();
       huntRssi.clear();
@@ -148,7 +146,7 @@ void ICACHE_FLASH_ATTR StationScan::stationScan() {
   // A slice dwells as long as a regular scan: 120 ms on one channel missed
   // the bridge's AP on the rig, and the hunt concluded the mesh was on no
   // other channel. The all-channel scan keeps the short dwell, since it
-  // runs only on a node with nothing under its AP.
+  // runs only on a node without live mesh links.
   int16_t started = WiFi.scanNetworks(true, hidden, false,
                                       allChannels ? 120U : 300U,
                                       scanChannel);
@@ -157,7 +155,7 @@ void ICACHE_FLASH_ATTR StationScan::stationScan() {
   // Try 600 times (60 seconds). If not completed after that, give up
   asyncTask.set(100 * TASK_MILLISECOND, 600, [this]() {
     auto num = WiFi.scanComplete();
-    if (num == WIFI_SCAN_FAILED || num > 0) {
+    if (num != WIFI_SCAN_RUNNING) {
       this->asyncTask.disable();
       this->scanComplete();
     }
@@ -341,6 +339,8 @@ void ICACHE_FLASH_ATTR StationScan::scanComplete() {
 
   Log(CONNECTION, "\tFound %d nodes\n", aps.size());
 
+  if (checkTakeoverScan && reconnectToElectedAP()) return;
+
   if (redetecting) {
     // A disconnected node follows the mesh wherever it is. A connected
     // node is already in a partition, and leaves it only for a bigger
@@ -520,6 +520,55 @@ void ICACHE_FLASH_ATTR StationScan::cleanupBlocklist() {
       ++it;
     }
   }
+}
+
+void ICACHE_FLASH_ATTR StationScan::noteSameChannelTakeover(uint32_t winner) {
+  if (manual || takeoverWinner != 0) return;
+  takeoverWinner = winner;
+  // Allow promotion and a full status broadcast interval before moving a
+  // leaf. Most nodes learn the new gateway through their existing uplink.
+  mesh->addTask(35 * TASK_SECOND, TASK_ONCE, [this, winner]() {
+    if (takeoverWinner != winner) return;
+    if (manual || mesh->isBridge() || mesh->getPrimaryGateway() != 0 ||
+        mesh->apChildren() != 0) {
+      takeoverWinner = 0;
+      return;
+    }
+    checkTakeoverScan = true;
+    if (!scanRequested) task.forceNextIteration();
+  });
+}
+
+bool ICACHE_FLASH_ATTR StationScan::reconnectToElectedAP() {
+  const uint32_t winner = takeoverWinner;
+  takeoverWinner = 0;
+  checkTakeoverScan = false;
+  if (manual || mesh->isBridge() || mesh->getPrimaryGateway() != 0 ||
+      mesh->apChildren() != 0 || WiFi.status() != WL_CONNECTED)
+    return false;
+
+  // The current parent can still claim a route through the old tree even
+  // after the winner has moved. Look for its actual AP before filterAPs()
+  // removes known nodes. Never detach a subtree or abandon a working
+  // uplink for a winner we could not hear on this channel.
+  const auto parent = WiFi.BSSID();
+  if (!parent || painlessmesh::tcp::encodeNodeId(parent) == winner ||
+      isNodeBlocked(winner))
+    return false;
+  auto elected = std::find_if(
+      aps.begin(), aps.end(), [winner](const WiFi_AP_Record_t& ap) {
+        return painlessmesh::tcp::encodeNodeId(ap.bssid) == winner;
+      });
+  if (elected == aps.end() || !mesh->closeConnectionSTA()) return false;
+
+  // The station-disconnect callback resumes connectToAP() from this list.
+  const auto target = *elected;
+  aps.clear();
+  aps.push_back(target);
+  Log(painlessmesh::logger::CONNECTION,
+      "Reconnecting leaf directly to elected bridge %u on channel %u\n",
+      winner, channel);
+  return true;
 }
 
 void ICACHE_FLASH_ATTR StationScan::filterAPs() {

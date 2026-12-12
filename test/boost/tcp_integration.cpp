@@ -171,6 +171,57 @@ SCENARIO("We can send a message using our Nodes class") {
   n.stop();
 }
 
+SCENARIO("A unicast ACK reaches the sender before the reverse route converges") {
+  Scheduler scheduler;
+  boost::asio::io_context io;
+  MeshTest sender(&scheduler, 6811, io);
+  MeshTest relay(&scheduler, 6812, io);
+  MeshTest receiver(&scheduler, 6813, io);
+  sender.connect(relay);
+  receiver.connect(relay);
+  auto tick = [&]() {
+    for (auto mesh : {&sender, &relay, &receiver}) mesh->update();
+    io.poll();
+    delay(1);
+  };
+  auto started = millis();
+  while (millis() - started < 5000 &&
+         (!router::findRoute<Connection>(sender, receiver.getNodeId()) ||
+          !router::findRoute<Connection>(receiver, sender.getNodeId())))
+    tick();
+
+  auto ingress = router::findRoute<Connection>(receiver, sender.getNodeId());
+  REQUIRE(ingress);
+  REQUIRE(ingress->nodeId == relay.getNodeId());
+  REQUIRE(layout::forget(*ingress, sender.getNodeId()));
+  REQUIRE_FALSE(router::findRoute<Connection>(receiver, sender.getNodeId()));
+
+  unsigned received = 0;
+  receiver.onReceive([&](uint32_t from, TSTRING& msg) {
+    REQUIRE(from == sender.getNodeId());
+    REQUIRE(msg == "confirm");
+    REQUIRE_FALSE(router::findRoute<Connection>(receiver, from));
+    ++received;
+  });
+  unsigned callbacks = 0;
+  bool delivered = false;
+  REQUIRE(sender.sendSingle(receiver.getNodeId(), "confirm",
+      [&](uint32_t from, bool ok, uint32_t) {
+        REQUIRE(from == receiver.getNodeId());
+        ++callbacks;
+        delivered = ok;
+      }, 1000));
+  started = millis();
+  while (millis() - started < 2000 && callbacks == 0) tick();
+  REQUIRE(received == 1);
+  REQUIRE(callbacks == 1);
+  REQUIRE(delivered);
+  REQUIRE(sender.pendingAcks() == 0);
+  sender.stop();
+  receiver.stop();
+  relay.stop();
+}
+
 SCENARIO("Delivery confirmation works across the mesh") {
   delay(1000);
   using namespace logger;

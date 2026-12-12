@@ -44,6 +44,11 @@
 #include "painlessmesh/ota.hpp"
 #endif
 
+#if defined(PAINLESSMESH_ENABLE_EXTERNAL_OTA_UPLOAD) && \
+    defined(PAINLESSMESH_ENABLE_OTA)
+#include "painlessmesh/ota_upload.hpp"
+#endif
+
 #include "painlessmesh/buffer.hpp"
 #include "painlessmesh/layout.hpp"
 #include "painlessmesh/logger.hpp"
